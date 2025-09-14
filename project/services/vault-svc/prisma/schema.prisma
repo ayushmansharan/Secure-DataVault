@@ -1,0 +1,211 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String      @id @default(uuid())
+  email             String      @unique
+  emailVerified     DateTime?
+  name              String?
+  image             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  lastLoginAt       DateTime?
+  isActive          Boolean     @default(true)
+  
+  // Data vault items
+  vaultItems        VaultItem[]
+  
+  // Consent records
+  consentRecords    ConsentRecord[]
+  
+  // Audit logs
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+model VaultItem {
+  id                String        @id @default(uuid())
+  userId            String
+  category          DataCategory
+  classification    DataClassification
+  metadata          Json          @default("{}")
+  
+  // Storage references
+  s3Key             String?       // S3 object key
+  s3Bucket          String?       // S3 bucket name
+  
+  // Encryption details
+  encryptionKeyId   String        // KMS-encrypted DEK
+  encryptionNonce   String        // AES-GCM nonce
+  
+  // File metadata
+  size              Int           // File size in bytes
+  checksum          String        // SHA-256 checksum for integrity
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  lastAccessedAt    DateTime?
+  deletedAt         DateTime?     // Soft delete for GDPR compliance
+  
+  // Relations
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Retention rules
+  retentionRules    RetentionRule[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([classification])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("vault_items")
+}
+
+model ConsentRecord {
+  id                String        @id @default(uuid())
+  userId            String
+  purpose           String        // Purpose of data processing
+  legalBasis        String        // GDPR legal basis (consent, contract, etc.)
+  dataCategories    String[]      // Categories of data covered
+  
+  // Consent status
+  status            ConsentStatus @default(ACTIVE)
+  consentGiven      Boolean       @default(true)
+  consentWithdrawn  Boolean       @default(false)
+  
+  // Consent details
+  consentText       String        // Full consent text shown to user
+  version           String        // Version of consent form
+  ipAddress         String?       // IP address when consent given
+  userAgent         String?       // Browser user agent
+  
+  // Timestamps
+  givenAt           DateTime      @default(now())
+  withdrawnAt       DateTime?
+  expiresAt         DateTime?     // Consent expiration date
+  
+  // Relations
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([purpose])
+  @@index([givenAt])
+  @@map("consent_records")
+}
+
+model AuditLog {
+  id                String        @id @default(uuid())
+  userId            String?
+  sessionId         String?
+  
+  // Event details
+  action            String        // Action performed
+  resourceType      String        // Type of resource accessed
+  resourceId        String?       // ID of specific resource
+  
+  // Request context
+  ipAddress         String?
+  userAgent         String?
+  requestId         String?
+  
+  // Event metadata
+  metadata          Json          @default("{}")
+  success           Boolean       @default(true)
+  errorMessage      String?
+  
+  // Compliance tracking
+  gdprRelevant      Boolean       @default(false)
+  dpdpRelevant      Boolean       @default(false)
+  
+  // Timestamps
+  timestamp         DateTime      @default(now())
+  
+  // Relations
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([resourceType])
+  @@index([timestamp])
+  @@index([gdprRelevant])
+  @@index([dpdpRelevant])
+  @@map("audit_logs")
+}
+
+model RetentionRule {
+  id                String        @id @default(uuid())
+  name              String
+  description       String?
+  
+  // Rule criteria
+  dataCategory      DataCategory?
+  classification    DataClassification?
+  
+  // Retention policy
+  retentionPeriod   Int           // Retention period in days
+  action            RetentionAction @default(DELETE)
+  
+  // Rule status
+  isActive          Boolean       @default(true)
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relations
+  vaultItems        VaultItem[]
+
+  @@index([dataCategory])
+  @@index([classification])
+  @@index([isActive])
+  @@map("retention_rules")
+}
+
+// Enums
+enum DataCategory {
+  PERSONAL_INFO
+  FINANCIAL
+  HEALTH
+  COMMUNICATION
+  LOCATION
+  BIOMETRIC
+  BEHAVIORAL
+  MEDIA
+  DOCUMENTS
+  OTHER
+}
+
+enum DataClassification {
+  PUBLIC
+  INTERNAL
+  CONFIDENTIAL
+  RESTRICTED
+  PII
+  SENSITIVE
+}
+
+enum ConsentStatus {
+  ACTIVE
+  WITHDRAWN
+  EXPIRED
+  PENDING
+}
+
+enum RetentionAction {
+  DELETE
+  ARCHIVE
+  ANONYMIZE
+  NOTIFY
+}

@@ -1,0 +1,37 @@
+{
+  "name": "datatrust-vault",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production-ready privacy platform for GDPR/DPDP compliance",
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "clean": "rm -rf node_modules && npm run clean --workspaces --if-present",
+    "docker:build": "docker compose -f docker-compose.dev.yml build",
+    "docker:up": "docker compose -f docker-compose.dev.yml up -d",
+    "docker:down": "docker compose -f docker-compose.dev.yml down",
+    "infra:plan": "cd infra && terraform plan",
+    "infra:apply": "cd infra && terraform apply",
+    "k6:load-test": "k6 run tests/load/api-load.js"
+  },
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=18.17.0",
+    "npm": ">=9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.10.4",
+    "typescript": "5.3.3",
+    "prettier": "3.1.1",
+    "eslint": "8.56.0",
+    "husky": "8.0.3",
+    "lint-staged": "15.2.0"
+  }
+}
